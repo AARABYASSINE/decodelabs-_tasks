@@ -1,0 +1,149 @@
+"""
+DecodeLabs Cyber Security - Project 1
+Password Strength Checker
+--------------------------------------
+Goal:
+    Evaluate a password and classify it as WEAK, MEDIUM, or STRONG
+    based on length and character-variety rules.
+
+Key Requirements covered:
+    - Check password length
+    - Check use of numbers, symbols, and uppercase letters
+    - Display the password strength result
+
+Bonus features (from the "Conclusion" slide):
+    - Common / leaked password check
+    - Character variety scoring for a more nuanced rating
+"""
+
+import string
+
+# A small sample "leaked passwords" list.
+# In a real project this could be swapped for a file with
+# thousands of entries (e.g. the "rockyou.txt" style lists).
+COMMON_PASSWORDS = {
+    "123456", "password", "123456789", "12345678", "12345",
+    "qwerty", "abc123", "password1", "111111", "letmein",
+    "admin", "welcome", "iloveyou", "monkey", "dragon",
+}
+
+MIN_LENGTH = 8
+SYMBOLS = string.punctuation  # !"#$%&'()*+,-./:;<=>?@[\]^_`{|}~
+
+
+def check_password(password: str) -> dict:
+    """
+    Analyze a password and return a dictionary containing:
+      - individual rule results (booleans)
+      - a numeric score
+      - the final strength label
+      - human-readable feedback tips
+    """
+
+    # --- Rule checks (Pythonic: any() short-circuits, C-optimized) ---
+    is_long_enough = len(password) >= MIN_LENGTH
+    has_lower = any(char.islower() for char in password)
+    has_upper = any(char.isupper() for char in password)
+    has_digit = any(char.isdigit() for char in password)
+    has_symbol = any(char in SYMBOLS for char in password)
+    is_common = password.lower() in COMMON_PASSWORDS
+
+    # --- Scoring ---
+    # Length is the "gatekeeper" rule: a password under 8 chars
+    # is an immediate fail, matching the "Zero Point" slide.
+    score = 0
+    if is_long_enough:
+        score += 1
+    if len(password) >= 12:  # bonus point for extra length
+        score += 1
+    score += sum([has_lower, has_upper, has_digit, has_symbol])
+
+    # --- Classification ---
+    if is_common:
+        strength = "WEAK"
+        reason = "This password appears in a common/leaked password list."
+    elif not is_long_enough:
+        strength = "WEAK"
+        reason = f"Password is shorter than the required {MIN_LENGTH} characters."
+    elif score <= 3:
+        strength = "WEAK"
+        reason = "Lacks enough character variety."
+    elif score <= 5:
+        strength = "MEDIUM"
+        reason = "Decent, but could use more character variety or length."
+    else:
+        strength = "STRONG"
+        reason = "Great length and character variety!"
+
+    # --- Feedback tips (only show what's missing) ---
+    tips = []
+    if not is_long_enough:
+        tips.append(f"Use at least {MIN_LENGTH} characters.")
+    if not has_upper:
+        tips.append("Add an uppercase letter (A-Z).")
+    if not has_lower:
+        tips.append("Add a lowercase letter (a-z).")
+    if not has_digit:
+        tips.append("Add a number (0-9).")
+    if not has_symbol:
+        tips.append("Add a symbol (e.g. !, @, #, $).")
+    if is_common:
+        tips.append("Avoid common or previously leaked passwords.")
+
+    return {
+        "length": len(password),
+        "is_long_enough": is_long_enough,
+        "has_upper": has_upper,
+        "has_lower": has_lower,
+        "has_digit": has_digit,
+        "has_symbol": has_symbol,
+        "is_common": is_common,
+        "score": score,
+        "strength": strength,
+        "reason": reason,
+        "tips": tips,
+    }
+
+
+def print_report(password: str, result: dict) -> None:
+    """Pretty-print the analysis to the console."""
+    bar = {"WEAK": "🔴", "MEDIUM": "🟠", "STRONG": "🟢"}[result["strength"]]
+
+    print("\n" + "=" * 50)
+    print(f"Password analyzed : {'*' * len(password)}")
+    print(f"Length             : {result['length']}")
+    print(f"Has uppercase      : {result['has_upper']}")
+    print(f"Has lowercase      : {result['has_lower']}")
+    print(f"Has digit          : {result['has_digit']}")
+    print(f"Has symbol         : {result['has_symbol']}")
+    print(f"In leaked list     : {result['is_common']}")
+    print(f"Score              : {result['score']} / 6")
+    print(f"Strength           : {bar} {result['strength']}")
+    print(f"Verdict            : {result['reason']}")
+    if result["tips"]:
+        print("Tips to improve    :")
+        for tip in result["tips"]:
+            print(f"  - {tip}")
+    print("=" * 50)
+
+
+def main():
+    print("DecodeLabs :: Password Strength Checker")
+    print("Type a password to check its strength (or 'quit' to exit).\n")
+
+    while True:
+        password = input("Enter password: ").strip()
+        if password.lower() == "quit":
+            print("Goodbye!")
+            break
+        if not password:
+            print("Please enter a non-empty password.\n")
+            continue
+
+        result = check_password(password)
+        print_report(password, result)
+        print()
+
+
+if __name__ == "__main__":
+    main()
