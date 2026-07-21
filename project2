@@ -1,0 +1,158 @@
+"""
+DecodeLabs Cyber Security - Project 2
+Basic Encryption & Decryption
+--------------------------------------
+Goal:
+    Implement a simple, reversible encryption/decryption technique.
+
+Key Requirements covered:
+    - Encrypt user text using a basic logic (Caesar cipher)
+    - Decrypt the encrypted text
+    - Display both encrypted and decrypted output
+
+Bonus features (from the "Conclusion" slide):
+    - User-chosen shift key (instead of a fixed shift)
+    - A slightly more complex Vigenere cipher option
+
+Core math (from the deck's "Blueprint"):
+    Encrypt:  E_n(x) = (x + n) % 26
+    Decrypt:  D_n(x) = (x - n) % 26
+    where x = letter position (A=0..Z=25), n = shift key
+
+Edge cases handled:
+    - Preserves letter case (upper stays upper, lower stays lower)
+    - Leaves spaces, digits, and punctuation untouched
+"""
+
+ALPHABET_SIZE = 26
+
+
+# ---------------------------------------------------------------------------
+# Caesar Cipher
+# ---------------------------------------------------------------------------
+def caesar_shift_char(char: str, shift: int) -> str:
+    """Shift a single character by `shift` positions, wrapping with % 26."""
+    if char.isupper():
+        base = ord('A')
+    elif char.islower():
+        base = ord('a')
+    else:
+        # Non-alphabetic characters (spaces, digits, punctuation) pass through.
+        return char
+
+    shifted = (ord(char) - base + shift) % ALPHABET_SIZE
+    return chr(shifted + base)
+
+
+def caesar_encrypt(text: str, shift: int) -> str:
+    return "".join(caesar_shift_char(ch, shift) for ch in text)
+
+
+def caesar_decrypt(cipher_text: str, shift: int) -> str:
+    # Decryption is just encryption with the negative shift.
+    return caesar_encrypt(cipher_text, -shift)
+
+
+# ---------------------------------------------------------------------------
+# Bonus: Vigenere Cipher (a "poly-alphabetic" upgrade over Caesar)
+# Each letter of the keyword provides its own shift, defeating simple
+# frequency analysis better than a single fixed shift.
+# ---------------------------------------------------------------------------
+def _keyword_shifts(text: str, keyword: str):
+    """Yield a shift amount for each alphabetic character in `text`,
+    cycling through the keyword's letters (ignoring non-alpha chars)."""
+    keyword = [c for c in keyword.lower() if c.isalpha()]
+    if not keyword:
+        raise ValueError("Keyword must contain at least one letter.")
+    idx = 0
+    for ch in text:
+        if ch.isalpha():
+            yield ord(keyword[idx % len(keyword)]) - ord('a')
+            idx += 1
+        else:
+            yield None  # signals "pass through unchanged"
+
+
+def vigenere_encrypt(text: str, keyword: str) -> str:
+    result = []
+    for ch, shift in zip(text, _keyword_shifts(text, keyword)):
+        result.append(ch if shift is None else caesar_shift_char(ch, shift))
+    return "".join(result)
+
+
+def vigenere_decrypt(cipher_text: str, keyword: str) -> str:
+    result = []
+    for ch, shift in zip(cipher_text, _keyword_shifts(cipher_text, keyword)):
+        result.append(ch if shift is None else caesar_shift_char(ch, -shift))
+    return "".join(result)
+
+
+# ---------------------------------------------------------------------------
+# CLI
+# ---------------------------------------------------------------------------
+def get_int_shift() -> int:
+    while True:
+        raw = input("Enter shift key (integer, e.g. 3): ").strip()
+        try:
+            return int(raw)
+        except ValueError:
+            print("Please enter a whole number.\n")
+
+
+def run_caesar():
+    text = input("Enter text to encrypt: ")
+    shift = get_int_shift()
+
+    encrypted = caesar_encrypt(text, shift)
+    decrypted = caesar_decrypt(encrypted, shift)
+
+    print("\n" + "=" * 50)
+    print(f"Original text  : {text}")
+    print(f"Shift key      : {shift}")
+    print(f"Encrypted text : {encrypted}")
+    print(f"Decrypted text : {decrypted}")
+    print(f"Match check    : {'PASS' if decrypted == text else 'FAIL'}")
+    print("=" * 50 + "\n")
+
+
+def run_vigenere():
+    text = input("Enter text to encrypt: ")
+    keyword = input("Enter a keyword (letters only, e.g. 'lemon'): ").strip()
+    while not any(c.isalpha() for c in keyword):
+        print("Keyword needs at least one letter.")
+        keyword = input("Enter a keyword: ").strip()
+
+    encrypted = vigenere_encrypt(text, keyword)
+    decrypted = vigenere_decrypt(encrypted, keyword)
+
+    print("\n" + "=" * 50)
+    print(f"Original text  : {text}")
+    print(f"Keyword        : {keyword}")
+    print(f"Encrypted text : {encrypted}")
+    print(f"Decrypted text : {decrypted}")
+    print(f"Match check    : {'PASS' if decrypted == text else 'FAIL'}")
+    print("=" * 50 + "\n")
+
+
+def main():
+    print("DecodeLabs :: Basic Encryption & Decryption Tool")
+    print("Choose a cipher:")
+    print("  1) Caesar cipher   (fixed numeric shift)")
+    print("  2) Vigenere cipher (keyword-based shift, bonus)")
+    print("  q) Quit\n")
+
+    while True:
+        choice = input("Select an option [1/2/q]: ").strip().lower()
+        if choice == "1":
+            run_caesar()
+        elif choice == "2":
+            run_vigenere()
+        elif choice == "q":
+            print("Goodbye!")
+            break
+        else:
+            print("Invalid choice, try again.\n")
+
+
+if __name__ == "__main__":
+    main()
